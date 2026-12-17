@@ -1,21 +1,27 @@
+
 import 'dotenv/config'
 import { Sequelize } from 'sequelize'
 
-export const dbConfig = {
-  host: process.env.PGHOST || 'localhost',
-  port: Number(process.env.PGPORT || 5432),
-  username: process.env.PGUSER || 'postgres',
-  password: process.env.PGPASSWORD || 'admin@123',
-  database: process.env.PGDATABASE || 'eitb_tasks',
+const requiredEnv = [
+  'PGHOST',
+  'PGUSER',
+  'PGPASSWORD',
+  'PGDATABASE',
+]
+
+for (const key of requiredEnv) {
+  if (!process.env[key]) {
+    throw new Error(`Missing required environment variable: ${key}`)
+  }
 }
 
 export const sequelize = new Sequelize(
-  dbConfig.database,
-  dbConfig.username,
-  dbConfig.password,
+  process.env.PGDATABASE,
+  process.env.PGUSER,
+  process.env.PGPASSWORD,
   {
-    host: dbConfig.host,
-    port: dbConfig.port,
+    host: process.env.PGHOST,
+    port: Number(process.env.PGPORT || 5432),
     dialect: 'postgres',
     logging: false,
   }
