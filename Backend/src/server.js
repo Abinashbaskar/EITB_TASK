@@ -7,15 +7,18 @@ const PORT = Number(process.env.PORT || 5000)
 
 async function startServer() {
   try {
+    // Connect to PostgreSQL
     await sequelize.authenticate()
-    console.log('Connected to PostgreSQL')
+    console.log('✅ Connected to PostgreSQL successfully')
 
+    // Start Express server
     const server = app.listen(PORT, '0.0.0.0', () => {
-      console.log(`Backend API running on port ${PORT}`)
+      console.log(`🚀 Backend API running on port ${PORT}`)
     })
 
-    const shutdown = () => {
-      console.log('Shutting down server...')
+    // Graceful shutdown
+    const shutdown = async (signal) => {
+      console.log(`${signal} received. Shutting down...`)
 
       server.close(async () => {
         try {
@@ -23,20 +26,21 @@ async function startServer() {
           console.log('PostgreSQL connection closed')
           process.exit(0)
         } catch (error) {
-          console.error('Error closing PostgreSQL:', error)
+          console.error('Database shutdown error:', error)
           process.exit(1)
         }
       })
     }
 
-    process.on('SIGINT', shutdown)
-    process.on('SIGTERM', shutdown)
+    process.once('SIGINT', () => shutdown('SIGINT'))
+    process.once('SIGTERM', () => shutdown('SIGTERM'))
 
-  } catch (err) {
-    console.error(
-      'Failed to start server / connect to PostgreSQL:',
-      err.message
-    )
+  } catch (error) {
+    console.error('❌ PostgreSQL connection failed')
+    console.error('Error name:', error.name)
+    console.error('Error message:', error.message)
+    console.error('Error details:', error.parent?.message || error.original?.message || 'No additional details')
+
     process.exit(1)
   }
 }
