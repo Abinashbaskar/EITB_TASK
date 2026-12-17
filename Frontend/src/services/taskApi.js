@@ -32,7 +32,7 @@ function saveSession(token, user) {
     localStorage.setItem(TOKEN_STORAGE_KEY, token)
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user))
   } catch {
-    // Ignore storage quota errors
+    return null
   }
 }
 
@@ -41,7 +41,8 @@ export function logoutSession() {
     localStorage.removeItem(TOKEN_STORAGE_KEY)
     localStorage.removeItem(USER_STORAGE_KEY)
   } catch {
-    // Ignore storage errors
+    return null
+
   }
 }
 
