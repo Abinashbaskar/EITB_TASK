@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
+import { useDispatch, useSelector } from 'react-redux'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { Bell, ChevronDown, ChevronRight, LogOut, Menu } from 'lucide-react'
-import { useAuth } from '../context/useAuth'
+import { apiSlice } from '../store/apiSlice'
+import { clearCredentials, selectCurrentUser } from '../store/authSlice'
 
 const ROUTE_BREADCRUMBS = {
   '/dashboard': 'Task Management',
@@ -11,8 +13,9 @@ const ROUTE_BREADCRUMBS = {
   '/settings': 'Settings',
 }
 
-export function Header({ onOpenMobile }) {
-  const { currentUser, logout } = useAuth()
+export const Header = memo(function Header({ onOpenMobile }) {
+  const currentUser = useSelector(selectCurrentUser)
+  const dispatch = useDispatch()
   const location = useLocation()
   const { taskId } = useParams()
 
@@ -30,6 +33,11 @@ export function Header({ onOpenMobile }) {
     document.addEventListener('mousedown', handleOutsideClick)
     return () => document.removeEventListener('mousedown', handleOutsideClick)
   }, [])
+
+  function handleLogout() {
+    dispatch(clearCredentials())
+    dispatch(apiSlice.util.resetApiState())
+  }
 
   const breadcrumbLabel = ROUTE_BREADCRUMBS[location.pathname] || 'Task Management'
   const detailBreadcrumb = taskId ? `#${taskId.toUpperCase()}` : null
@@ -146,7 +154,7 @@ export function Header({ onOpenMobile }) {
             </div>
             <button
               type="button"
-              onClick={logout}
+              onClick={handleLogout}
               className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-600 transition hover:bg-rose-50"
             >
               <LogOut className="h-4 w-4" />
@@ -157,4 +165,4 @@ export function Header({ onOpenMobile }) {
       </div>
     </header>
   )
-}
+})

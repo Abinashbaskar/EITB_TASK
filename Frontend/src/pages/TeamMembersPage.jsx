@@ -1,38 +1,9 @@
-import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { MemberAvatar } from '../components/MemberAvatar'
-import { useAuth } from '../context/useAuth'
-import { fetchUsersApi } from '../services/taskApi'
+import { getApiErrorMessage, useGetUsersQuery } from '../store/apiSlice'
 
 export function TeamMembersPage() {
-  const { logout } = useAuth()
-  const [members, setMembers] = useState([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    let cancelled = false
-    async function loadUsers() {
-      setIsLoading(true)
-      setError('')
-      try {
-        const data = await fetchUsersApi()
-        if (!cancelled) setMembers(data)
-      } catch (err) {
-        if (err.status === 401) {
-          logout()
-          return
-        }
-        if (!cancelled) setError(err.message || 'Failed to load team members.')
-      } finally {
-        if (!cancelled) setIsLoading(false)
-      }
-    }
-    loadUsers()
-    return () => {
-      cancelled = true
-    }
-  }, [logout])
+  const { data: members = [], isLoading, error } = useGetUsersQuery()
 
   return (
     <>
@@ -52,7 +23,7 @@ export function TeamMembersPage() {
         </div>
       ) : error ? (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-          {error}
+          {getApiErrorMessage(error, 'Failed to load team members.')}
         </div>
       ) : (
         <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

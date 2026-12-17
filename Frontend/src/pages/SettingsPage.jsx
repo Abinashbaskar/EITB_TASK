@@ -1,8 +1,8 @@
-import { useAuth } from '../context/useAuth'
-import { permissions } from '../services/taskApi'
+import { useSelector } from 'react-redux'
+import { permissions, selectCurrentUser } from '../store/authSlice'
 
 export function SettingsPage() {
-  const { currentUser } = useAuth()
+  const currentUser = useSelector(selectCurrentUser)
   const isAdmin = permissions.canAccessAllTasks(currentUser)
 
   return (

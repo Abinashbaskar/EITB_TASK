@@ -1,6 +1,7 @@
+import { memo } from 'react'
 import { AlertCircle, Check, CheckCircle2, Clock, Play } from 'lucide-react'
 
-export function KpiCards({ stats }) {
+export const KpiCards = memo(function KpiCards({ stats }) {
   const items = [
     {
       label: 'Total Tasks',
@@ -35,7 +36,10 @@ export function KpiCards({ stats }) {
   ]
 
   return (
-    <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5" aria-label="Task summary">
+    <section
+      className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5"
+      aria-label="Task summary"
+    >
       {items.map((item) => {
         const Icon = item.icon
         return (
@@ -43,11 +47,15 @@ export function KpiCards({ stats }) {
             key={item.label}
             className="flex items-center gap-3.5 rounded-xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.03)]"
           >
-            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${item.boxClass}`}>
+            <div
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${item.boxClass}`}
+            >
               <Icon className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <div className="text-[12.5px] font-medium text-slate-500">{item.label}</div>
+              <div className="text-[12.5px] font-medium text-slate-500">
+                {item.label}
+              </div>
               <div className="mt-1 text-[22px] font-bold leading-none tracking-tight text-slate-900">
                 {item.value}
               </div>
@@ -57,4 +65,4 @@ export function KpiCards({ stats }) {
       })}
     </section>
   )
-}
+})

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { DashboardSkeleton } from '../components/DashboardSkeleton'
@@ -8,10 +9,9 @@ import { Pagination } from '../components/Pagination'
 import { TaskCard } from '../components/TaskCard'
 import { TaskFilterBar } from '../components/TaskFilterBar'
 import { TaskFormModal } from '../components/TaskFormModal'
-import { useAuth } from '../context/useAuth'
 import { STATUSES } from '../data/tasks'
 import { useTaskCollection } from '../hooks/useTaskCollection'
-import { permissions } from '../services/taskApi'
+import { permissions, selectCurrentUser } from '../store/authSlice'
 
 const COLUMN_META = {
   Pending: {
@@ -29,7 +29,7 @@ const COLUMN_META = {
 }
 
 export function DashboardPage() {
-  const { currentUser } = useAuth()
+  const currentUser = useSelector(selectCurrentUser)
   const navigate = useNavigate()
   const [dragOverColumn, setDragOverColumn] = useState(null)
 
@@ -38,6 +38,7 @@ export function DashboardPage() {
     stats,
     pagination,
     isLoading,
+    isFetching,
     fetchError,
     actionError,
     setActionError,
@@ -64,15 +65,30 @@ export function DashboardPage() {
     closeDeleteModal,
     isDeleting,
     deleteError,
-  } = useTaskCollection({ onlyOwn: false })
+  } = useTaskCollection({ onlyOwn: false, includeStats: true })
 
   const isAdmin = permissions.canAccessAllTasks(currentUser)
   const canCreate = permissions.canCreateTask(currentUser)
+
+  const handleSelectTask = useCallback(
+    (id) => navigate(`/tasks/${id}`),
+    [navigate]
+  )
 
   const visibleStatuses = useMemo(() => {
     if (statusFilter !== 'All') return [statusFilter]
     return STATUSES
   }, [statusFilter])
+
+  const tasksByStatus = useMemo(() => {
+    const grouped = { Pending: [], 'In Progress': [], Completed: [] }
+    for (const task of tasks) {
+      if (grouped[task.status]) {
+        grouped[task.status].push(task)
+      }
+    }
+    return grouped
+  }, [tasks])
 
   function renderBoard() {
     if (
@@ -124,7 +140,7 @@ export function DashboardPage() {
       >
         {visibleStatuses.map((status) => {
           const meta = COLUMN_META[status]
-          const columnTasks = tasks.filter((t) => t.status === status)
+          const columnTasks = tasksByStatus[status] || []
           const isDropTarget = dragOverColumn === status
 
           return (
@@ -170,7 +186,7 @@ export function DashboardPage() {
                       key={task.id}
                       task={task}
                       currentUser={currentUser}
-                      onSelectTask={(id) => navigate(`/tasks/${id}`)}
+                      onSelectTask={handleSelectTask}
                       onMoveStatus={handleMoveStatus}
                       onEditTask={openEditModal}
                       onDeleteTask={openDeleteModal}
@@ -253,7 +269,7 @@ export function DashboardPage() {
             onPriorityChange={setPriorityFilter}
             sortBy={sortBy}
             onSortChange={setSortBy}
-            isLoading={isLoading}
+            isLoading={isFetching}
             onRefresh={handleResetAndRefresh}
           />
           {renderBoard()}

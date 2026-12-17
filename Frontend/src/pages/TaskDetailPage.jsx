@@ -1,99 +1,93 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { useNavigate, useParams } from 'react-router-dom'
 import { DeleteConfirmModal } from '../components/DeleteConfirmModal'
 import { TaskDetailView } from '../components/TaskDetailView'
 import { TaskFormModal } from '../components/TaskFormModal'
-import { useAuth } from '../context/useAuth'
 import {
-  deleteTaskApi,
-  fetchTaskByIdApi,
-  permissions,
-  updateTaskApi,
-} from '../services/taskApi'
+  getApiErrorMessage,
+  useDeleteTaskMutation,
+  useGetTaskByIdQuery,
+  useUpdateTaskMutation,
+  useUpdateTaskStatusMutation,
+} from '../store/apiSlice'
+import { permissions, selectCurrentUser } from '../store/authSlice'
 
 export function TaskDetailPage() {
   const { taskId } = useParams()
-  const { currentUser, logout } = useAuth()
+  const currentUser = useSelector(selectCurrentUser)
   const navigate = useNavigate()
 
   const normalizedId = (taskId || '').toUpperCase()
-  const [task, setTask] = useState(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [actionError, setActionError] = useState('')
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false)
+  const {
+    data: task,
+    isLoading,
+    error,
+  } = useGetTaskByIdQuery(normalizedId, { skip: !normalizedId || !currentUser })
 
+  const [updateTask] = useUpdateTaskMutation()
+  const [updateTaskStatus, { isLoading: isUpdatingStatus }] =
+    useUpdateTaskStatusMutation()
+  const [deleteTask, { isLoading: isDeleting, error: deleteMutationError, reset: resetDelete }] =
+    useDeleteTaskMutation()
+
+  const [actionError, setActionError] = useState('')
   const [editOpen, setEditOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState('')
 
-  useEffect(() => {
-    let cancelled = false
-    async function loadDetail() {
-      setIsLoading(true)
-      setError('')
+  const handleBack = useCallback(() => navigate(-1), [navigate])
+
+  const handleUpdateStatus = useCallback(
+    async (id, nextStatus) => {
+      setActionError('')
       try {
-        const result = await fetchTaskByIdApi(currentUser, normalizedId)
-        if (!cancelled) setTask(result)
+        await updateTaskStatus({ taskId: id, status: nextStatus }).unwrap()
       } catch (err) {
-        if (err.status === 401) {
-          logout()
-          return
-        }
-        if (!cancelled) {
-          setTask(null)
-          setError(err.message || 'Unable to load task details.')
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false)
+        setActionError(getApiErrorMessage(err, 'Unable to update task status.'))
       }
-    }
-    loadDetail()
-    return () => {
-      cancelled = true
-    }
-  }, [currentUser, normalizedId, logout])
+    },
+    [updateTaskStatus]
+  )
 
-  async function handleUpdateStatus(id, nextStatus) {
-    setActionError('')
-    setIsUpdatingStatus(true)
-    try {
-      const updated = await updateTaskApi(currentUser, id, { status: nextStatus })
-      setTask(updated)
-    } catch (err) {
-      if (err.status === 401) {
-        logout()
-        return
+  const handleSaveEdit = useCallback(
+    async (payload, existingId) => {
+      try {
+        await updateTask({ taskId: existingId, ...payload }).unwrap()
+      } catch (err) {
+        throw new Error(getApiErrorMessage(err, 'Unable to save task.'))
       }
-      setActionError(err.message || 'Unable to update task status.')
-    } finally {
-      setIsUpdatingStatus(false)
-    }
-  }
+    },
+    [updateTask]
+  )
 
-  async function handleSaveEdit(payload, existingId) {
-    const updated = await updateTaskApi(currentUser, existingId, payload)
-    setTask(updated)
-  }
+  const handleConfirmDelete = useCallback(
+    async (id) => {
+      try {
+        await deleteTask(id).unwrap()
+        setDeleteTarget(null)
+        navigate('/dashboard', { replace: true })
+      } catch {
+        // Error surfaced via deleteMutationError
+      }
+    },
+    [deleteTask, navigate]
+  )
 
-  async function handleConfirmDelete(id) {
-    setDeleteError('')
-    setIsDeleting(true)
-    try {
-      await deleteTaskApi(currentUser, id)
+  const handleOpenEdit = useCallback(() => setEditOpen(true), [])
+  const handleCloseEdit = useCallback(() => setEditOpen(false), [])
+  const handleOpenDelete = useCallback(
+    (t) => {
+      resetDelete()
+      setDeleteTarget(t)
+    },
+    [resetDelete]
+  )
+  const handleCloseDelete = useCallback(() => {
+    if (!isDeleting) {
+      resetDelete()
       setDeleteTarget(null)
-      navigate('/dashboard', { replace: true })
-    } catch (err) {
-      if (err.status === 401) {
-        logout()
-        return
-      }
-      setDeleteError(err.message || 'Unable to delete task.')
-    } finally {
-      setIsDeleting(false)
     }
-  }
+  }, [isDeleting, resetDelete])
 
   const canEdit = permissions.canEditTask(currentUser)
 
@@ -126,23 +120,20 @@ export function TaskDetailPage() {
 
       <TaskDetailView
         task={task}
-        error={error}
+        error={error ? getApiErrorMessage(error, 'Unable to load task details.') : ''}
         isLoading={isLoading}
         currentUser={currentUser}
         isUpdatingStatus={isUpdatingStatus}
-        onBack={() => navigate(-1)}
+        onBack={handleBack}
         onUpdateStatus={handleUpdateStatus}
-        onEditTask={() => setEditOpen(true)}
-        onDeleteTask={(t) => {
-          setDeleteError('')
-          setDeleteTarget(t)
-        }}
+        onEditTask={handleOpenEdit}
+        onDeleteTask={handleOpenDelete}
       />
 
       {editOpen && canEdit && task && (
         <TaskFormModal
           initialTask={task}
-          onClose={() => setEditOpen(false)}
+          onClose={handleCloseEdit}
           onSubmitTask={handleSaveEdit}
         />
       )}
@@ -150,10 +141,12 @@ export function TaskDetailPage() {
       <DeleteConfirmModal
         task={deleteTarget}
         isDeleting={isDeleting}
-        error={deleteError}
-        onCancel={() => {
-          if (!isDeleting) setDeleteTarget(null)
-        }}
+        error={
+          deleteMutationError
+            ? getApiErrorMessage(deleteMutationError, 'Unable to delete task.')
+            : ''
+        }
+        onCancel={handleCloseDelete}
         onConfirm={handleConfirmDelete}
       />
     </>

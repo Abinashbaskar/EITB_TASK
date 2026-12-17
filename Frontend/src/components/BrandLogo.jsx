@@ -1,6 +1,7 @@
+import { memo } from 'react'
 import elephantLogo from '../assets/elephant-logo.png'
 
-export function BrandLogo() {
+export const BrandLogo = memo(function BrandLogo() {
   return (
     <div className="inline-flex items-center gap-2 text-left">
       <img
@@ -20,4 +21,4 @@ export function BrandLogo() {
       </div>
     </div>
   )
-}
+})

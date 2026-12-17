@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { Calendar, MoreVertical } from 'lucide-react'
 import { formatDueDate, STATUSES } from '../data/tasks'
-import { permissions } from '../services/taskApi'
+import { permissions } from '../store/authSlice'
 import { MemberAvatar } from './MemberAvatar'
 
 const PRIORITY_STYLES = {
@@ -10,7 +10,7 @@ const PRIORITY_STYLES = {
   Low: 'bg-emerald-100/90 text-emerald-700',
 }
 
-export function TaskCard({
+export const TaskCard = memo(function TaskCard({
   task,
   currentUser,
   onSelectTask,
@@ -160,4 +160,4 @@ export function TaskCard({
       </div>
     </article>
   )
-}
+})

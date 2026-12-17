@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { ChevronDown, RefreshCw, Search } from 'lucide-react'
 import { PRIORITIES, STATUSES } from '../data/tasks'
 
@@ -17,7 +18,7 @@ function FilterSelect({ value, onChange, children, ariaLabel }) {
   )
 }
 
-export function TaskFilterBar({
+export const TaskFilterBar = memo(function TaskFilterBar({
   searchQuery,
   onSearchChange,
   statusFilter,
@@ -91,4 +92,4 @@ export function TaskFilterBar({
       </button>
     </section>
   )
-}
+})

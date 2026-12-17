@@ -1,6 +1,7 @@
+import { memo } from 'react'
 import { Calendar, Eye, Pencil, Trash2 } from 'lucide-react'
 import { formatDueDate, STATUSES } from '../data/tasks'
-import { permissions } from '../services/taskApi'
+import { permissions } from '../store/authSlice'
 import { MemberAvatar } from './MemberAvatar'
 
 const STATUS_PILL = {
@@ -15,7 +16,7 @@ const PRIORITY_PILL = {
   Low: 'bg-emerald-100/90 text-emerald-700',
 }
 
-export function TaskListView({
+export const TaskListView = memo(function TaskListView({
   tasks,
   currentUser,
   onSelectTask,
@@ -189,4 +190,4 @@ export function TaskListView({
       </div>
     </section>
   )
-}
+})

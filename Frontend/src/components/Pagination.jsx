@@ -1,4 +1,6 @@
-export function Pagination({
+import { memo } from 'react'
+
+export const Pagination = memo(function Pagination({
   page,
   limit,
   total,
@@ -76,4 +78,4 @@ export function Pagination({
       </div>
     </nav>
   )
-}
+})

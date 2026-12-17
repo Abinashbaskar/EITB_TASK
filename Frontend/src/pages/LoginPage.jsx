@@ -2,19 +2,17 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Loader2, Lock } from 'lucide-react'
 import { BrandLogo } from '../components/BrandLogo'
-import { useAuth } from '../context/useAuth'
 import { DEMO_ACCOUNTS } from '../data/tasks'
-import { loginWithCredentials } from '../services/taskApi'
+import { getApiErrorMessage, useLoginMutation } from '../store/apiSlice'
 
 export function LoginPage() {
-  const { login } = useAuth()
   const navigate = useNavigate()
+  const [login, { isLoading: isSubmitting }] = useLoginMutation()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [authError, setAuthError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
 
   function validate() {
     const errors = {}
@@ -35,15 +33,11 @@ export function LoginPage() {
 
   async function performLogin(targetEmail, targetPassword) {
     setAuthError('')
-    setIsSubmitting(true)
     try {
-      const user = await loginWithCredentials(targetEmail, targetPassword)
-      login(user)
+      await login({ email: targetEmail, password: targetPassword }).unwrap()
       navigate('/dashboard', { replace: true })
     } catch (err) {
-      setAuthError(err.message || 'Unable to sign in.')
-    } finally {
-      setIsSubmitting(false)
+      setAuthError(getApiErrorMessage(err, 'Unable to sign in.'))
     }
   }
 

@@ -1,191 +1,222 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useAuth } from '../context/useAuth'
+import { useCallback, useMemo, useState } from 'react'
+import { useSelector } from 'react-redux'
 import {
-  createTaskApi,
-  deleteTaskApi,
-  fetchDashboardStatsApi,
-  fetchTasksApi,
-  updateTaskApi,
-} from '../services/taskApi'
+  getApiErrorMessage,
+  useCreateTaskMutation,
+  useDeleteTaskMutation,
+  useGetDashboardStatsQuery,
+  useGetTasksQuery,
+  useUpdateTaskMutation,
+  useUpdateTaskStatusMutation,
+} from '../store/apiSlice'
+import { selectCurrentUser } from '../store/authSlice'
 
-export function useTaskCollection({ onlyOwn = false } = {}) {
-  const { currentUser, logout } = useAuth()
-  const [tasks, setTasks] = useState([])
-  const [stats, setStats] = useState({
-    total: 0,
-    pending: 0,
-    inProgress: 0,
-    completed: 0,
-    highPriority: 0,
-  })
-  const [pagination, setPagination] = useState({
-    page: 1,
-    limit: 9,
-    total: 0,
-    totalPages: 1,
-  })
+const DEFAULT_STATS = {
+  total: 0,
+  pending: 0,
+  inProgress: 0,
+  completed: 0,
+  highPriority: 0,
+}
 
-  const [isLoading, setIsLoading] = useState(true)
-  const [fetchError, setFetchError] = useState('')
-  const [actionError, setActionError] = useState('')
+const DEFAULT_PAGINATION = {
+  page: 1,
+  limit: 9,
+  total: 0,
+  totalPages: 1,
+}
 
-  const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('All')
-  const [priorityFilter, setPriorityFilter] = useState('All')
-  const [sortBy, setSortBy] = useState('dueDate')
+export function useTaskCollection({ onlyOwn = false, includeStats = true } = {}) {
+  const currentUser = useSelector(selectCurrentUser)
+
+  const [searchQuery, setSearchQueryState] = useState('')
+  const [statusFilter, setStatusFilterState] = useState('All')
+  const [priorityFilter, setPriorityFilterState] = useState('All')
+  const [sortBy, setSortByState] = useState('dueDate')
   const [page, setPage] = useState(1)
-  const [limit, setLimit] = useState(9)
+  const [limit, setLimitState] = useState(9)
 
+  const [actionError, setActionError] = useState('')
   const [taskFormState, setTaskFormState] = useState({ open: false, task: null })
   const [deleteTarget, setDeleteTarget] = useState(null)
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [deleteError, setDeleteError] = useState('')
 
-  const loadTasks = useCallback(async () => {
-    if (!currentUser) return
-    setIsLoading(true)
-    setFetchError('')
-    try {
-      const [tasksRes, statsRes] = await Promise.all([
-        fetchTasksApi(currentUser, {
-          search: searchQuery,
-          status: statusFilter,
-          priority: priorityFilter,
-          sortBy,
-          page,
-          limit,
-          onlyOwn,
-        }),
-        fetchDashboardStatsApi(currentUser, { onlyOwn }),
-      ])
-      setTasks(tasksRes.data)
-      setPagination(tasksRes.pagination)
-      setStats(statsRes)
-    } catch (err) {
-      if (err.status === 401) {
-        logout()
-        return
-      }
-      setFetchError(err.message || 'Failed to load tasks.')
-    } finally {
-      setIsLoading(false)
-    }
-  }, [
-    currentUser,
-    logout,
-    searchQuery,
-    statusFilter,
-    priorityFilter,
-    sortBy,
-    page,
-    limit,
-    onlyOwn,
-  ])
+  const queryArgs = useMemo(
+    () => ({
+      search: searchQuery,
+      status: statusFilter,
+      priority: priorityFilter,
+      sortBy,
+      page,
+      limit,
+      onlyOwn,
+    }),
+    [searchQuery, statusFilter, priorityFilter, sortBy, page, limit, onlyOwn]
+  )
 
-  useEffect(() => {
-    loadTasks()
-  }, [loadTasks])
+  const {
+    data: tasksResult,
+    isLoading: isTasksLoading,
+    isFetching: isTasksFetching,
+    error: tasksError,
+    refetch: refetchTasks,
+  } = useGetTasksQuery(queryArgs, { skip: !currentUser })
 
-  function handleResetAndRefresh() {
-    setSearchQuery('')
-    setStatusFilter('All')
-    setPriorityFilter('All')
-    setSortBy('dueDate')
+  const {
+    data: statsData,
+    isLoading: isStatsLoading,
+    error: statsError,
+    refetch: refetchStats,
+  } = useGetDashboardStatsQuery(
+    { onlyOwn },
+    { skip: !currentUser || !includeStats }
+  )
+
+  const [createTask] = useCreateTaskMutation()
+  const [updateTask] = useUpdateTaskMutation()
+  const [updateTaskStatus] = useUpdateTaskStatusMutation()
+  const [deleteTask, { isLoading: isDeleting, error: deleteMutationError, reset: resetDelete }] =
+    useDeleteTaskMutation()
+
+  const setSearchQuery = useCallback((val) => {
+    setSearchQueryState(val)
     setPage(1)
-    loadTasks()
-  }
+  }, [])
 
-  async function handleSaveTask(payload, existingId) {
-    if (existingId) {
-      await updateTaskApi(currentUser, existingId, payload)
-    } else {
-      await createTaskApi(currentUser, payload)
+  const setStatusFilter = useCallback((val) => {
+    setStatusFilterState(val)
+    setPage(1)
+  }, [])
+
+  const setPriorityFilter = useCallback((val) => {
+    setPriorityFilterState(val)
+    setPage(1)
+  }, [])
+
+  const setSortBy = useCallback((val) => {
+    setSortByState(val)
+    setPage(1)
+  }, [])
+
+  const setLimit = useCallback((val) => {
+    setLimitState(val)
+    setPage(1)
+  }, [])
+
+  const handleResetAndRefresh = useCallback(() => {
+    setSearchQueryState('')
+    setStatusFilterState('All')
+    setPriorityFilterState('All')
+    setSortByState('dueDate')
+    setPage(1)
+    refetchTasks()
+    if (includeStats) {
+      refetchStats()
     }
-    await loadTasks()
-  }
+  }, [refetchTasks, refetchStats, includeStats])
 
-  async function handleMoveStatus(taskId, nextStatus) {
-    setActionError('')
-    try {
-      await updateTaskApi(currentUser, taskId, { status: nextStatus })
-      await loadTasks()
-    } catch (err) {
-      if (err.status === 401) {
-        logout()
-        return
+  const handleSaveTask = useCallback(
+    async (payload, existingId) => {
+      try {
+        if (existingId) {
+          await updateTask({ taskId: existingId, ...payload }).unwrap()
+        } else {
+          await createTask(payload).unwrap()
+        }
+      } catch (err) {
+        throw new Error(getApiErrorMessage(err, 'Unable to save task. Please try again.'))
       }
-      setActionError(err.message || 'Unable to update task status.')
-    }
-  }
+    },
+    [createTask, updateTask]
+  )
 
-  async function handleConfirmDelete(taskId) {
-    setDeleteError('')
-    setIsDeleting(true)
-    try {
-      await deleteTaskApi(currentUser, taskId)
+  const handleMoveStatus = useCallback(
+    async (taskId, nextStatus) => {
+      setActionError('')
+      try {
+        await updateTaskStatus({ taskId, status: nextStatus }).unwrap()
+      } catch (err) {
+        setActionError(getApiErrorMessage(err, 'Unable to update task status.'))
+      }
+    },
+    [updateTaskStatus]
+  )
+
+  const handleConfirmDelete = useCallback(
+    async (taskId) => {
+      try {
+        await deleteTask(taskId).unwrap()
+        setDeleteTarget(null)
+      } catch {
+        // Error surfaced via deleteMutationError
+      }
+    },
+    [deleteTask]
+  )
+
+  const openCreateModal = useCallback(() => {
+    setTaskFormState({ open: true, task: null })
+  }, [])
+
+  const openEditModal = useCallback((task) => {
+    setTaskFormState({ open: true, task })
+  }, [])
+
+  const closeFormModal = useCallback(() => {
+    setTaskFormState({ open: false, task: null })
+  }, [])
+
+  const openDeleteModal = useCallback(
+    (task) => {
+      resetDelete()
+      setDeleteTarget(task)
+    },
+    [resetDelete]
+  )
+
+  const closeDeleteModal = useCallback(() => {
+    if (!isDeleting) {
+      resetDelete()
       setDeleteTarget(null)
-      await loadTasks()
-    } catch (err) {
-      if (err.status === 401) {
-        logout()
-        return
-      }
-      setDeleteError(err.message || 'Unable to delete task.')
-    } finally {
-      setIsDeleting(false)
     }
-  }
+  }, [isDeleting, resetDelete])
+
+  const combinedFetchError = tasksError || statsError
 
   return {
-    tasks,
-    stats,
-    pagination,
-    isLoading,
-    fetchError,
+    tasks: tasksResult?.data ?? [],
+    stats: statsData ?? DEFAULT_STATS,
+    pagination: tasksResult?.pagination ?? DEFAULT_PAGINATION,
+    isLoading: isTasksLoading || (includeStats && isStatsLoading),
+    isFetching: isTasksFetching,
+    fetchError: combinedFetchError
+      ? getApiErrorMessage(combinedFetchError, 'Failed to load tasks.')
+      : '',
     actionError,
     setActionError,
     searchQuery,
-    setSearchQuery: (val) => {
-      setSearchQuery(val)
-      setPage(1)
-    },
+    setSearchQuery,
     statusFilter,
-    setStatusFilter: (val) => {
-      setStatusFilter(val)
-      setPage(1)
-    },
+    setStatusFilter,
     priorityFilter,
-    setPriorityFilter: (val) => {
-      setPriorityFilter(val)
-      setPage(1)
-    },
+    setPriorityFilter,
     sortBy,
-    setSortBy: (val) => {
-      setSortBy(val)
-      setPage(1)
-    },
+    setSortBy,
     setPage,
-    setLimit: (val) => {
-      setLimit(val)
-      setPage(1)
-    },
+    setLimit,
     handleResetAndRefresh,
     handleSaveTask,
     handleMoveStatus,
     handleConfirmDelete,
     taskFormState,
-    openCreateModal: () => setTaskFormState({ open: true, task: null }),
-    openEditModal: (task) => setTaskFormState({ open: true, task }),
-    closeFormModal: () => setTaskFormState({ open: false, task: null }),
+    openCreateModal,
+    openEditModal,
+    closeFormModal,
     deleteTarget,
-    openDeleteModal: (task) => {
-      setDeleteError('')
-      setDeleteTarget(task)
-    },
-    closeDeleteModal: () => {
-      if (!isDeleting) setDeleteTarget(null)
-    },
+    openDeleteModal,
+    closeDeleteModal,
     isDeleting,
-    deleteError,
+    deleteError: deleteMutationError
+      ? getApiErrorMessage(deleteMutationError, 'Unable to delete task.')
+      : '',
   }
 }

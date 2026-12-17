@@ -1,25 +1,36 @@
+import { useSelector } from 'react-redux'
 import { Navigate, Outlet } from 'react-router-dom'
-import { useAuth } from '../context/useAuth'
-import { permissions } from '../services/taskApi'
+import { useGetMeQuery } from '../store/apiSlice'
+import {
+  permissions,
+  selectAuthToken,
+  selectCurrentUser,
+} from '../store/authSlice'
 
 export function ProtectedRoute() {
-  const { currentUser } = useAuth()
-  if (!currentUser) {
+  const currentUser = useSelector(selectCurrentUser)
+  const token = useSelector(selectAuthToken)
+
+  useGetMeQuery(undefined, { skip: !token })
+
+  if (!currentUser || !token) {
     return <Navigate to="/login" replace />
   }
   return <Outlet />
 }
 
 export function PublicOnlyRoute() {
-  const { currentUser } = useAuth()
-  if (currentUser) {
+  const currentUser = useSelector(selectCurrentUser)
+  const token = useSelector(selectAuthToken)
+
+  if (currentUser && token) {
     return <Navigate to="/dashboard" replace />
   }
   return <Outlet />
 }
 
 export function AdminRoute() {
-  const { currentUser } = useAuth()
+  const currentUser = useSelector(selectCurrentUser)
   if (!currentUser) {
     return <Navigate to="/login" replace />
   }

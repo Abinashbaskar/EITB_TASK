@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Loader2, X } from 'lucide-react'
 import { PRIORITIES, STATUSES } from '../data/tasks'
-import { fetchUsersApi } from '../services/taskApi'
+import { getApiErrorMessage, useGetUsersQuery } from '../store/apiSlice'
 
 function getTodayIso() {
   const now = new Date()
@@ -15,44 +15,26 @@ export function TaskFormModal({ initialTask, onClose, onSubmitTask }) {
   const isEditing = Boolean(initialTask)
   const todayIso = getTodayIso()
 
-  const [users, setUsers] = useState([])
-  const [isLoadingUsers, setIsLoadingUsers] = useState(true)
+  const {
+    data: users = [],
+    isLoading: isLoadingUsers,
+    error: usersError,
+  } = useGetUsersQuery()
+
   const [title, setTitle] = useState(initialTask?.title ?? '')
   const [description, setDescription] = useState(initialTask?.description ?? '')
   const [status, setStatus] = useState(initialTask?.status ?? 'Pending')
   const [priority, setPriority] = useState(initialTask?.priority ?? 'Medium')
   const [dueDate, setDueDate] = useState(initialTask?.dueDate ?? todayIso)
-  const [assignedTo, setAssignedTo] = useState(
+  const [selectedAssignee, setSelectedAssignee] = useState(
     initialTask?.assignedTo ? String(initialTask.assignedTo) : ''
   )
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
-  useEffect(() => {
-    let cancelled = false
-    setIsLoadingUsers(true)
-    fetchUsersApi()
-      .then((list) => {
-        if (cancelled) return
-        setUsers(list)
-        if (!initialTask?.assignedTo && list.length > 0) {
-          const firstMember = list.find((u) => u.role !== 'Admin') || list[0]
-          setAssignedTo(String(firstMember.id))
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setSubmitError(err.message || 'Failed to load team members.')
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoadingUsers(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [initialTask])
+  const defaultMember = users.find((u) => u.role !== 'Admin') || users[0]
+  const assignedTo = selectedAssignee || (defaultMember ? String(defaultMember.id) : '')
 
   function validateForm() {
     const nextErrors = {}
@@ -114,6 +96,9 @@ export function TaskFormModal({ initialTask, onClose, onSubmitTask }) {
     }
   }
 
+  const displayedError =
+    submitError || (usersError ? getApiErrorMessage(usersError, 'Failed to load team members.') : '')
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[1px]">
       <div
@@ -144,12 +129,12 @@ export function TaskFormModal({ initialTask, onClose, onSubmitTask }) {
           </button>
         </div>
 
-        {submitError && (
+        {displayedError && (
           <div
             role="alert"
             className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
           >
-            {submitError}
+            {displayedError}
           </div>
         )}
 
@@ -248,7 +233,7 @@ export function TaskFormModal({ initialTask, onClose, onSubmitTask }) {
                 disabled={isLoadingUsers}
                 value={assignedTo}
                 onChange={(e) => {
-                  setAssignedTo(e.target.value)
+                  setSelectedAssignee(e.target.value)
                   if (errors.assignedTo) setErrors((prev) => ({ ...prev, assignedTo: '' }))
                 }}
                 className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:bg-slate-50"

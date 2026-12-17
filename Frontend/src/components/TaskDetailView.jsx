@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import {
   ArrowLeft,
   Calendar,
@@ -7,7 +8,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { formatDueDate, STATUSES } from '../data/tasks'
-import { permissions } from '../services/taskApi'
+import { permissions } from '../store/authSlice'
 import { MemberAvatar } from './MemberAvatar'
 
 const STATUS_BADGE_STYLES = {
@@ -22,7 +23,7 @@ const PRIORITY_BADGE_STYLES = {
   Low: 'bg-emerald-100/90 text-emerald-700',
 }
 
-export function TaskDetailView({
+export const TaskDetailView = memo(function TaskDetailView({
   task,
   error,
   isLoading,
@@ -252,4 +253,4 @@ export function TaskDetailView({
       </div>
     </section>
   )
-}
+})

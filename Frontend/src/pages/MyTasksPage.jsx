@@ -1,3 +1,5 @@
+import { useCallback } from 'react'
+import { useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { DashboardSkeleton } from '../components/DashboardSkeleton'
@@ -7,20 +9,25 @@ import { Pagination } from '../components/Pagination'
 import { TaskFilterBar } from '../components/TaskFilterBar'
 import { TaskFormModal } from '../components/TaskFormModal'
 import { TaskListView } from '../components/TaskListView'
-import { useAuth } from '../context/useAuth'
 import { useTaskCollection } from '../hooks/useTaskCollection'
-import { permissions } from '../services/taskApi'
+import { permissions, selectCurrentUser } from '../store/authSlice'
 
 export function MyTasksPage() {
-  const { currentUser } = useAuth()
+  const currentUser = useSelector(selectCurrentUser)
   const navigate = useNavigate()
   const canCreate = permissions.canCreateTask(currentUser)
+
+  const handleSelectTask = useCallback(
+    (id) => navigate(`/tasks/${id}`),
+    [navigate]
+  )
 
   const {
     tasks,
     stats,
     pagination,
     isLoading,
+    isFetching,
     fetchError,
     actionError,
     setActionError,
@@ -47,7 +54,7 @@ export function MyTasksPage() {
     closeDeleteModal,
     isDeleting,
     deleteError,
-  } = useTaskCollection({ onlyOwn: true })
+  } = useTaskCollection({ onlyOwn: true, includeStats: true })
 
   return (
     <>
@@ -115,13 +122,13 @@ export function MyTasksPage() {
             onPriorityChange={setPriorityFilter}
             sortBy={sortBy}
             onSortChange={setSortBy}
-            isLoading={isLoading}
+            isLoading={isFetching}
             onRefresh={handleResetAndRefresh}
           />
           <TaskListView
             tasks={tasks}
             currentUser={currentUser}
-            onSelectTask={(id) => navigate(`/tasks/${id}`)}
+            onSelectTask={handleSelectTask}
             onUpdateStatus={handleMoveStatus}
             onEditTask={openEditModal}
             onDeleteTask={openDeleteModal}

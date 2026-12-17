@@ -1,3 +1,5 @@
+import { memo } from 'react'
+
 const AVATAR_PALETTES = [
   { bg: 'bg-indigo-100', text: 'text-indigo-700' },
   { bg: 'bg-rose-100', text: 'text-rose-700' },
@@ -6,7 +8,7 @@ const AVATAR_PALETTES = [
   { bg: 'bg-sky-100', text: 'text-sky-700' },
 ]
 
-export function MemberAvatar({ member, size = 'sm' }) {
+export const MemberAvatar = memo(function MemberAvatar({ member, size = 'sm' }) {
   const sizeClass =
     size === 'lg' ? 'h-10 w-10 text-xs' : 'h-6 w-6 text-[10px]'
 
@@ -23,4 +25,4 @@ export function MemberAvatar({ member, size = 'sm' }) {
       {member?.initials || 'U'}
     </span>
   )
-}
+})

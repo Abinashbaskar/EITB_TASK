@@ -1,11 +1,12 @@
+import { memo } from 'react'
+import { useSelector } from 'react-redux'
 import { NavLink } from 'react-router-dom'
 import { CheckCircle2, Home, Info, List, Settings, Users, X } from 'lucide-react'
-import { useAuth } from '../context/useAuth'
-import { permissions } from '../services/taskApi'
+import { permissions, selectCurrentUser } from '../store/authSlice'
 import { BrandLogo } from './BrandLogo'
 
-export function Sidebar({ onOpenSupport, mobileOpen, onCloseMobile }) {
-  const { currentUser } = useAuth()
+export const Sidebar = memo(function Sidebar({ onOpenSupport, mobileOpen, onCloseMobile }) {
+  const currentUser = useSelector(selectCurrentUser)
   const isAdmin = permissions.canAccessAllTasks(currentUser)
 
   const navItems = [
@@ -106,4 +107,4 @@ export function Sidebar({ onOpenSupport, mobileOpen, onCloseMobile }) {
       )}
     </>
   )
-}
+})
