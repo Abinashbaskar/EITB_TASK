@@ -9,12 +9,23 @@ import userRoutes from './routes/userRoutes.js'
 
 const app = express()
 
+const allowedOrigins = [
+  'http://localhost:5173',
+  'https://eitb-task.vercel.app',
+]
+
 app.use(
   cors({
-    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+    origin: allowedOrigins,
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   })
 )
+
+
+
+
 app.use(express.json())
 
 app.get('/api/health', async (_req, res, next) => {
