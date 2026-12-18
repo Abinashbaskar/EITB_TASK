@@ -34,6 +34,12 @@ export function getApiErrorMessage(error, fallback = 'Something went wrong.') {
   return error.error || error.message || fallback
 }
 
+const STATUS_STAT_KEY = {
+  Pending: 'pending',
+  'In Progress': 'inProgress',
+  Completed: 'completed',
+}
+
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: baseQueryWithReauth,
@@ -155,11 +161,112 @@ export const apiSlice = createApi({
         body: { status },
       }),
       transformResponse: (response) => response.data,
-      invalidatesTags: (_result, _error, { taskId }) => [
-        { type: 'Task', id: taskId },
-        { type: 'Task', id: 'LIST' },
-        'Stats',
-      ],
+      async onQueryStarted({ taskId, status }, { dispatch, getState, queryFulfilled }) {
+        const state = getState()
+        const cachedEntries = apiSlice.util.selectInvalidatedBy(state, [
+          { type: 'Task', id: taskId },
+          { type: 'Task', id: 'LIST' },
+          'Stats',
+        ])
+
+        let previousStatus = null
+        for (const entry of cachedEntries) {
+          if (entry.endpointName === 'getTaskById') {
+            const detailData = apiSlice.endpoints.getTaskById.select(entry.originalArgs)(state)?.data
+            if (detailData?.status) {
+              previousStatus = detailData.status
+              break
+            }
+          }
+          if (entry.endpointName === 'getTasks') {
+            const listData = apiSlice.endpoints.getTasks.select(entry.originalArgs)(state)?.data
+            const found = listData?.data?.find((t) => t.id === taskId)
+            if (found?.status) {
+              previousStatus = found.status
+              break
+            }
+          }
+        }
+
+        const patches = []
+
+        for (const entry of cachedEntries) {
+          if (entry.endpointName === 'getTasks') {
+            const args = entry.originalArgs
+            patches.push(
+              dispatch(
+                apiSlice.util.updateQueryData('getTasks', args, (draft) => {
+                  const idx = draft.data.findIndex((t) => t.id === taskId)
+                  if (idx === -1) return
+                  if (args?.status && args.status !== 'All' && args.status !== status) {
+                    draft.data.splice(idx, 1)
+                    if (draft.pagination) {
+                      draft.pagination.total = Math.max(0, draft.pagination.total - 1)
+                    }
+                  } else {
+                    draft.data[idx].status = status
+                  }
+                })
+              )
+            )
+          } else if (entry.endpointName === 'getTaskById') {
+            patches.push(
+              dispatch(
+                apiSlice.util.updateQueryData('getTaskById', entry.originalArgs, (draft) => {
+                  if (draft) {
+                    draft.status = status
+                  }
+                })
+              )
+            )
+          } else if (
+            entry.endpointName === 'getDashboardStats' &&
+            previousStatus &&
+            previousStatus !== status
+          ) {
+            const oldKey = STATUS_STAT_KEY[previousStatus]
+            const newKey = STATUS_STAT_KEY[status]
+            patches.push(
+              dispatch(
+                apiSlice.util.updateQueryData(
+                  'getDashboardStats',
+                  entry.originalArgs,
+                  (draft) => {
+                    if (oldKey && typeof draft[oldKey] === 'number') {
+                      draft[oldKey] = Math.max(0, draft[oldKey] - 1)
+                    }
+                    if (newKey && typeof draft[newKey] === 'number') {
+                      draft[newKey] += 1
+                    }
+                  }
+                )
+              )
+            )
+          }
+        }
+
+        try {
+          const { data: updatedTask } = await queryFulfilled
+          for (const entry of cachedEntries) {
+            if (entry.endpointName === 'getTasks') {
+              dispatch(
+                apiSlice.util.updateQueryData('getTasks', entry.originalArgs, (draft) => {
+                  const idx = draft.data.findIndex((t) => t.id === taskId)
+                  if (idx !== -1) {
+                    draft.data[idx] = updatedTask
+                  }
+                })
+              )
+            } else if (entry.endpointName === 'getTaskById') {
+              dispatch(
+                apiSlice.util.updateQueryData('getTaskById', entry.originalArgs, () => updatedTask)
+              )
+            }
+          }
+        } catch {
+          patches.forEach((patch) => patch.undo())
+        }
+      },
     }),
 
     deleteTask: builder.mutation({
